@@ -1,0 +1,6 @@
+{
+  "name": "大九80 3D拆洗保养图解",
+  "description": "面向安卓手机优化的美利达大九80 (Merida Big.Nine 80) XC山地车3D交互构造记忆、分解爆炸图与分步拆洗保养工具。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
