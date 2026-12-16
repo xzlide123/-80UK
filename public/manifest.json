@@ -1,0 +1,53 @@
+{
+  "id": "/",
+  "name": "大九80 3D拆洗保养图解",
+  "short_name": "大九80保养",
+  "description": "美利达大九80 XC山地车3D交互构造记忆、分解爆炸图、扭矩速查与分步拆洗保养工具。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#E8EDF3",
+  "theme_color": "#0F62C5",
+  "prefer_related_applications": false,
+  "categories": ["utilities", "sports", "education"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/mobile.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "大九80 3D 构造分解图（手机竖屏）"
+    },
+    {
+      "src": "/screenshots/desktop.png",
+      "sizes": "1440x900",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "大九80 3D 构造分解图（宽屏视角）"
+    }
+  ]
+}
