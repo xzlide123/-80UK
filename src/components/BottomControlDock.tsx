@@ -31,7 +31,7 @@ interface BottomControlDockProps {
   onOpenBikeStatus: () => void;
   hasDueMaintenance: boolean;
   explodeAmount: number;
-  onChangeExplode: (val: number) => void;
+  onChangeExplode: (val: number, isPreset?: boolean) => void;
   activeSystem: BikeSystemId;
   onChangeSystem: (sys: BikeSystemId) => void;
   colorwayId: FrameColorwayId;
@@ -129,7 +129,7 @@ export const BottomControlDock: React.FC<BottomControlDockProps> = ({
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
-                    onClick={() => onChangeExplode(0)}
+                    onClick={() => onChangeExplode(0, true)}
                     className={`min-h-[32px] rounded-xl px-2.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                       explodePct === 0
                         ? 'bg-slate-900 text-white'
@@ -140,7 +140,7 @@ export const BottomControlDock: React.FC<BottomControlDockProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => onChangeExplode(0.55)}
+                    onClick={() => onChangeExplode(0.55, true)}
                     className={`hidden sm:inline-flex items-center min-h-[32px] rounded-xl px-2.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                       explodePct >= 40 && explodePct <= 70
                         ? 'bg-slate-900 text-white'
@@ -151,7 +151,7 @@ export const BottomControlDock: React.FC<BottomControlDockProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => onChangeExplode(1)}
+                    onClick={() => onChangeExplode(1, true)}
                     className={`min-h-[32px] rounded-xl px-2.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                       explodePct >= 90
                         ? 'bg-blue-600 text-white'
@@ -304,7 +304,7 @@ export const BottomControlDock: React.FC<BottomControlDockProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      onChangeExplode(0);
+                      onChangeExplode(0, true);
                       onChangeSystem('all');
                       onSelectCameraPreset(CAMERA_PRESETS[0]);
                     }}

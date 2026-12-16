@@ -1,9 +1,12 @@
-import React from 'react';
-import { X } from 'lucide-react';
+import React, { useState } from 'react';
+import { Volume2, VolumeX, Wrench, X } from 'lucide-react';
 import { TORQUE_QUICK_TABLE } from '../data/bigNine80Data';
 
 interface ToolsTorqueModalProps {
   open: boolean;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
+  onSimulateBoltTorque: (torqueSpec: string, mode?: 'tighten' | 'loosen') => void;
   onClose: () => void;
 }
 
@@ -16,8 +19,23 @@ const ESSENTIAL_TOOLS = [
   '环保链条脱脂剂 + 干/湿链条油 + 防水聚脲黄油 + 前叉避震硅油',
 ];
 
-export const ToolsTorqueModal: React.FC<ToolsTorqueModalProps> = ({ open, onClose }) => {
+export const ToolsTorqueModal: React.FC<ToolsTorqueModalProps> = ({
+  open,
+  soundEnabled,
+  onToggleSound,
+  onSimulateBoltTorque,
+  onClose,
+}) => {
+  const [activeRow, setActiveRow] = useState<string | null>(null);
   if (!open) return null;
+
+  const handleRowTighten = (partName: string, torqueSpec: string) => {
+    onSimulateBoltTorque(torqueSpec, 'tighten');
+    setActiveRow(partName);
+    window.setTimeout(() => {
+      setActiveRow((cur) => (cur === partName ? null : cur));
+    }, 650);
+  };
 
   return (
     <div
@@ -36,20 +54,43 @@ export const ToolsTorqueModal: React.FC<ToolsTorqueModalProps> = ({ open, onClos
               BIG.NINE TFS III · RockShox Judy TK · Shimano Deore 1x12 · BR-MT200
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="关闭速查表"
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-2xl bg-white/55 text-slate-600 hover:bg-white hover:text-slate-900 transition-colors cursor-pointer"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onToggleSound}
+              aria-pressed={soundEnabled}
+              aria-label={soundEnabled ? '关闭机械音效' : '开启机械音效'}
+              className={`flex min-h-[40px] items-center gap-1.5 rounded-2xl px-3 text-xs font-medium transition-colors cursor-pointer ${
+                soundEnabled
+                  ? 'bg-blue-600/12 text-blue-800 hover:bg-blue-600/18'
+                  : 'bg-white/55 text-slate-500 hover:bg-white'
+              }`}
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{soundEnabled ? '音效开' : '已静音'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="关闭速查表"
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-2xl bg-white/55 text-slate-600 hover:bg-white hover:text-slate-900 transition-colors cursor-pointer"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div className="overflow-y-auto px-5 py-4 workshop-scroll space-y-6">
           {/* Torque Table */}
           <section>
-            <h3 className="text-sm font-semibold text-slate-900">核心锁紧扭矩表 (N·m)</h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900">核心锁紧扭矩表 (N·m)</h3>
+              <span className="text-[11px] text-slate-500">点击“拧紧”试听对应扭矩棘轮声</span>
+            </div>
             <div className="mt-2.5 overflow-x-auto rounded-2xl border border-white/80 bg-white/60">
               <table className="w-full text-left text-xs">
                 <thead className="bg-white/70 text-slate-600 border-b border-slate-900/8">
@@ -58,19 +99,38 @@ export const ToolsTorqueModal: React.FC<ToolsTorqueModalProps> = ({ open, onClos
                     <th className="px-3 py-2.5 font-semibold">紧固件</th>
                     <th className="px-3 py-2.5 font-semibold">推荐扭矩</th>
                     <th className="px-3 py-2.5 font-semibold">对应工具</th>
+                    <th className="px-3 py-2.5 font-semibold text-right">模拟</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-900/6 text-slate-800">
-                  {TORQUE_QUICK_TABLE.map((row) => (
-                    <tr key={row.part} className="hover:bg-white/75">
-                      <td className="px-3 py-2.5 font-medium whitespace-nowrap">{row.part}</td>
-                      <td className="px-3 py-2.5 text-slate-600">{row.fastener}</td>
-                      <td className="px-3 py-2.5 font-mono-num font-semibold text-blue-700 whitespace-nowrap">
-                        {row.torque}
-                      </td>
-                      <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{row.tool}</td>
-                    </tr>
-                  ))}
+                  {TORQUE_QUICK_TABLE.map((row) => {
+                    const isClicking = activeRow === row.part;
+                    return (
+                      <tr key={row.part} className="hover:bg-white/75">
+                        <td className="px-3 py-2.5 font-medium whitespace-nowrap">{row.part}</td>
+                        <td className="px-3 py-2.5 text-slate-600">{row.fastener}</td>
+                        <td className="px-3 py-2.5 font-mono-num font-semibold text-blue-700 whitespace-nowrap">
+                          {row.torque}
+                        </td>
+                        <td className="px-3 py-2.5 text-slate-600 whitespace-nowrap">{row.tool}</td>
+                        <td className="px-3 py-2 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleRowTighten(row.part, row.torque)}
+                            aria-label={`试听拧紧${row.part}`}
+                            className={`inline-flex min-h-[30px] items-center gap-1 rounded-lg px-2 text-[11px] font-medium transition-colors cursor-pointer ${
+                              isClicking
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-blue-600/10 text-blue-800 hover:bg-blue-600/20'
+                            }`}
+                          >
+                            <Wrench className="h-3 w-3" aria-hidden="true" />
+                            <span>{isClicking ? '咔哒!' : '拧紧'}</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

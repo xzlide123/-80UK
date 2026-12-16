@@ -42,6 +42,7 @@ interface BikeViewport3DProps {
   cameraCommand: CameraCommand | null;
   quizState: QuizVisualState;
   onSelectPart: (partId: PartId | null) => void;
+  onFreehubTick?: () => void;
 }
 
 const PART_SYSTEM_MAP = new Map<PartId, Exclude<BikeSystemId, 'all'>>(
@@ -102,6 +103,7 @@ export const BikeViewport3D: React.FC<BikeViewport3DProps> = ({
   cameraCommand,
   quizState,
   onSelectPart,
+  onFreehubTick,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const labelElsRef = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -120,6 +122,7 @@ export const BikeViewport3D: React.FC<BikeViewport3DProps> = ({
     colorwayId,
     quizState,
     onSelectPart,
+    onFreehubTick,
   });
 
   stateRef.current = {
@@ -134,6 +137,7 @@ export const BikeViewport3D: React.FC<BikeViewport3DProps> = ({
     colorwayId,
     quizState,
     onSelectPart,
+    onFreehubTick,
   };
 
   const requestRenderRef = useRef<(() => void) | null>(null);
@@ -468,7 +472,12 @@ export const BikeViewport3D: React.FC<BikeViewport3DProps> = ({
 
       // Live drivetrain & wheelset rotation test mode
       if (spinning) {
+        const prevPawl = Math.floor(spinPhase / 0.55);
         spinPhase += isSoftwareGl ? 0.24 : dt * 2.4;
+        const nextPawl = Math.floor(spinPhase / 0.55);
+        if (nextPawl !== prevPawl) {
+          stateRef.current.onFreehubTick?.();
+        }
         bike.setSpinPhase(spinPhase);
         stillAnimating = true;
       }

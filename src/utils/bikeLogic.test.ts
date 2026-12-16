@@ -23,6 +23,11 @@ import {
   resetRoutineSteps,
   toggleMaintenanceStep,
 } from './bikeLogic';
+import {
+  computeExplodeDetentStep,
+  computeTorqueAudioProfile,
+  parseTorqueNm,
+} from './mechanicalAudio';
 
 test('Big.Nine 80 catalog has 14 unique parts with valid explode vectors and specs', () => {
   assert.equal(BIG_NINE_80_PARTS.length, 14);
@@ -208,4 +213,31 @@ test('addMaintenanceLogEntry and deleteMaintenanceLogEntry sync odometer, servic
   state = deleteMaintenanceLogEntry(state, 'log_2');
   assert.equal(state.maintenanceLogs.length, 1);
   assert.equal(state.lastMaintenanceAt, t1);
+});
+
+test('mechanical audio helpers parse torque specs, scale ratchet acoustics, and detect explode detents', () => {
+  assert.equal(parseTorqueNm('5–6 N·m'), 5.5);
+  assert.equal(parseTorqueNm('40 N·m'), 40);
+  assert.equal(parseTorqueNm('35–50 N·m'), 42.5);
+  assert.equal(parseTorqueNm('无固定数值'), 8);
+
+  const light = computeTorqueAudioProfile(5.5);
+  const heavy = computeTorqueAudioProfile(42.5);
+  assert.ok(heavy.ratchetCount > light.ratchetCount);
+  assert.ok(heavy.baseFreqHz < light.baseFreqHz);
+  assert.ok(heavy.clickPitchHz < light.clickPitchHz);
+  assert.ok(heavy.stepMs > light.stepMs);
+
+  const microDrag = computeExplodeDetentStep(0.11, 0.12);
+  assert.equal(microDrag.crossed, false);
+
+  const expandStep = computeExplodeDetentStep(0.1, 0.22);
+  assert.equal(expandStep.crossed, true);
+  assert.equal(expandStep.direction, 'expand');
+
+  const collapseStep = computeExplodeDetentStep(0.55, 0.42);
+  assert.equal(collapseStep.crossed, true);
+  assert.equal(collapseStep.direction, 'collapse');
+
+  assert.equal(getDefaultPersistedState().soundEnabled, true);
 });

@@ -6,6 +6,7 @@ import {
   Focus,
   Layers,
   List,
+  Wrench,
   X,
 } from 'lucide-react';
 import {
@@ -22,6 +23,7 @@ interface PartInspectorSheetProps {
   onSelectPart: (partId: PartId) => void;
   onFocusPart3D: (part: BikePartSpec) => void;
   onExplodePart3D: (part: BikePartSpec) => void;
+  onSimulateBoltTorque: (torqueSpec: string, mode?: 'tighten' | 'loosen') => void;
   onClose: () => void;
   onOpenCatalog: () => void;
 }
@@ -36,12 +38,21 @@ export const PartInspectorSheet: React.FC<PartInspectorSheetProps> = ({
   onSelectPart,
   onFocusPart3D,
   onExplodePart3D,
+  onSimulateBoltTorque,
   onClose,
   onOpenCatalog,
 }) => {
   const [subTab, setSubTab] = useState<DetailSubTab>('stack');
+  const [torqueFlash, setTorqueFlash] = useState(false);
 
   if (!selectedPart && !catalogOpen) return null;
+
+  const handleTightenClick = () => {
+    if (!selectedPart) return;
+    onSimulateBoltTorque(selectedPart.torqueSpec, 'tighten');
+    setTorqueFlash(true);
+    window.setTimeout(() => setTorqueFlash(false), 750);
+  };
 
   const masteredSet = new Set(masteredPartIds);
   const currentIdx = selectedPart
@@ -210,10 +221,25 @@ export const PartInspectorSheet: React.FC<PartInspectorSheetProps> = ({
 
             {/* Key Workshop Metadata (Clean unboxed rows) */}
             <dl className="space-y-2 text-xs">
-              <div className="flex items-baseline justify-between gap-3 border-b border-slate-900/6 pb-2">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-900/6 pb-2">
                 <dt className="text-slate-500 shrink-0">推荐扭矩</dt>
-                <dd className="font-mono-num font-semibold text-slate-900 text-right">
-                  {selectedPart.torqueSpec}
+                <dd className="flex items-center gap-2 text-right">
+                  <span className="font-mono-num font-semibold text-slate-900">
+                    {selectedPart.torqueSpec}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleTightenClick}
+                    aria-label={`模拟拧紧${selectedPart.name}螺丝`}
+                    className={`inline-flex min-h-[28px] items-center gap-1 rounded-lg px-2 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      torqueFlash
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-blue-600/12 text-blue-800 hover:bg-blue-600/20'
+                    }`}
+                  >
+                    <Wrench className="h-3 w-3" aria-hidden="true" />
+                    <span>{torqueFlash ? '达标咔哒!' : '拧紧试听'}</span>
+                  </button>
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3 border-b border-slate-900/6 pb-2">

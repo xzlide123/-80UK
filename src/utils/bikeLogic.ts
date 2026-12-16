@@ -49,6 +49,7 @@ export interface PersistedWorkshopState {
   preferredTerrain: TerrainType;
   lastServiceKm: LastServiceKmMap;
   maintenanceLogs: MaintenanceLogEntry[];
+  soundEnabled: boolean;
 }
 
 export interface BikeSetupRecommendation {
@@ -509,6 +510,7 @@ export function getDefaultPersistedState(): PersistedWorkshopState {
       chainCheck: 0,
     },
     maintenanceLogs: [],
+    soundEnabled: true,
   };
 }
 
@@ -598,6 +600,8 @@ export function loadPersistedState(): PersistedWorkshopState {
       preferredTerrain,
       lastServiceKm,
       maintenanceLogs,
+      soundEnabled:
+        typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : defaults.soundEnabled,
     };
   } catch {
     return getDefaultPersistedState();

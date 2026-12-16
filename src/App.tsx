@@ -40,6 +40,12 @@ import {
 } from './utils/bikeLogic';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { FrameColorwayId } from './three/proceduralTextures';
+import {
+  computeExplodeDetentStep,
+  mechanicalAudio,
+  MechanicalSfxType,
+  parseTorqueNm,
+} from './utils/mechanicalAudio';
 
 export default function App() {
   const isOnline = useOnlineStatus();
@@ -62,6 +68,57 @@ export default function App() {
   const [dashboardOpen, setDashboardOpen] = useState<boolean>(false);
   const [torqueModalOpen, setTorqueModalOpen] = useState<boolean>(false);
   const [statusModalOpen, setStatusModalOpen] = useState<boolean>(false);
+  const [lastSfx, setLastSfx] = useState<MechanicalSfxType | ''>('');
+
+  // Keep Web Audio mechanical synthesizer synced with persisted sound preference
+  useEffect(() => {
+    mechanicalAudio.setEnabled(persisted.soundEnabled);
+  }, [persisted.soundEnabled]);
+
+  useEffect(() => {
+    mechanicalAudio.setEventListener((type) => setLastSfx(type));
+    return () => mechanicalAudio.setEventListener(null);
+  }, []);
+
+  const handleToggleSound = useCallback(() => {
+    setPersisted((prev) => {
+      const next = !prev.soundEnabled;
+      mechanicalAudio.setEnabled(next);
+      if (next) {
+        mechanicalAudio.playToggleSwitch(true);
+      }
+      return { ...prev, soundEnabled: next };
+    });
+  }, []);
+
+  const handleSimulateBoltTorque = useCallback(
+    (torqueSpec: string, mode: 'tighten' | 'loosen' = 'tighten') => {
+      mechanicalAudio.playBoltTorque(parseTorqueNm(torqueSpec), mode);
+    },
+    []
+  );
+
+  const handleChangeExplode = useCallback(
+    (nextVal: number, isPreset = false) => {
+      const clamped = Math.max(0, Math.min(1, nextVal));
+      if (isPreset) {
+        if (Math.abs(clamped - explodeAmount) > 0.03) {
+          mechanicalAudio.playExplodeBurst(clamped > explodeAmount ? 'expand' : 'collapse');
+        }
+      } else {
+        const detent = computeExplodeDetentStep(explodeAmount, clamped);
+        if (detent.crossed) {
+          mechanicalAudio.playExplodeDetent(detent.direction, detent.intensity);
+        }
+      }
+      setExplodeAmount(clamped);
+    },
+    [explodeAmount]
+  );
+
+  const handleFreehubTick = useCallback(() => {
+    mechanicalAudio.playFreehubTick();
+  }, []);
 
   // Camera transition command counter
   const camSeqRef = useRef(0);
@@ -173,6 +230,7 @@ export default function App() {
       }
 
       if (result.isCorrect) {
+        mechanicalAudio.playQuizFeedback(true);
         const nextScore = quizScore + 1;
         setQuizScore(nextScore);
         setPersisted((prev) => {
@@ -185,6 +243,8 @@ export default function App() {
             bestQuizScore: Math.max(prev.bestQuizScore, nextScore),
           };
         });
+      } else {
+        mechanicalAudio.playQuizFeedback(false);
       }
     },
     [issueCameraFocus, quizAnsweredId, quizFinished, quizIndex, quizQuestions, quizScore]
@@ -226,6 +286,7 @@ export default function App() {
       setCatalogOpen(false);
       setSelectedPartId(partId);
       if (partId) {
+        mechanicalAudio.playPartClick();
         const spec = BIG_NINE_80_PARTS.find((p) => p.id === partId);
         if (spec) {
           issueCameraFocus(buildPartFocus(spec, explodeAmount));
@@ -240,11 +301,15 @@ export default function App() {
       setActiveTab('explore');
       setCatalogOpen(false);
       setSelectedPartId(partId);
+      mechanicalAudio.playPartClick();
       const spec = BIG_NINE_80_PARTS.find((p) => p.id === partId);
       if (spec) {
         let nextExplode = explodeAmount;
         if (spec.id === 'bottom_bracket' || spec.id === 'headset') {
           nextExplode = Math.max(explodeAmount, 0.72);
+          if (nextExplode > explodeAmount + 0.05) {
+            mechanicalAudio.playExplodeBurst('expand');
+          }
           setExplodeAmount(nextExplode);
         }
         issueCameraFocus(buildPartFocus(spec, nextExplode));
@@ -255,6 +320,7 @@ export default function App() {
 
   const handleFocusPart3D = useCallback(
     (part: BikePartSpec) => {
+      mechanicalAudio.playCameraServo();
       issueCameraFocus(buildPartFocus(part, explodeAmount));
     },
     [buildPartFocus, explodeAmount, issueCameraFocus]
@@ -262,6 +328,8 @@ export default function App() {
 
   const handleExplodePart3D = useCallback(
     (part: BikePartSpec) => {
+      mechanicalAudio.playBoltTorque(parseTorqueNm(part.torqueSpec), 'loosen');
+      window.setTimeout(() => mechanicalAudio.playExplodeBurst('expand'), 120);
       setExplodeAmount(0.85);
       setActiveSystem(part.system);
       issueCameraFocus(buildPartFocus(part, 0.85));
@@ -271,6 +339,7 @@ export default function App() {
 
   const handleSelectRoutine = useCallback(
     (id: MaintenanceRoutine['id']) => {
+      mechanicalAudio.playToggleSwitch(true);
       setActiveRoutineId(id);
       setActiveStepIndex(0);
       const nextRoutine = MAINTENANCE_ROUTINES.find((r) => r.id === id);
@@ -283,6 +352,7 @@ export default function App() {
 
   const handleSelectStep = useCallback(
     (idx: number) => {
+      mechanicalAudio.playCameraServo();
       setActiveStepIndex(idx);
       const step = activeRoutine.steps[idx];
       if (step) syncMaintenanceStep3D(step);
@@ -290,9 +360,16 @@ export default function App() {
     [activeRoutine, syncMaintenanceStep3D]
   );
 
-  const handleToggleStepComplete = useCallback((stepId: string) => {
-    setPersisted((prev) => toggleMaintenanceStep(prev, stepId));
-  }, []);
+  const handleToggleStepComplete = useCallback(
+    (stepId: string) => {
+      const step = MAINTENANCE_ROUTINES.flatMap((r) => r.steps).find((s) => s.id === stepId);
+      const torqueNm = parseTorqueNm(step?.torque ?? '8 N·m');
+      const willComplete = !persisted.completedSteps[stepId];
+      mechanicalAudio.playBoltTorque(torqueNm, willComplete ? 'tighten' : 'loosen');
+      setPersisted((prev) => toggleMaintenanceStep(prev, stepId));
+    },
+    [persisted.completedSteps]
+  );
 
   const handleResetRoutine = useCallback((routine: MaintenanceRoutine) => {
     setPersisted((prev) => resetRoutineSteps(prev, routine));
@@ -372,6 +449,7 @@ export default function App() {
 
   const handleSelectCameraPreset = useCallback(
     (preset: CameraPreset) => {
+      mechanicalAudio.playCameraServo();
       issueCameraFocus(preset.focus);
     },
     [issueCameraFocus]
@@ -405,7 +483,11 @@ export default function App() {
       : '全车大保';
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#E8EDF3]">
+    <div
+      data-sound-enabled={persisted.soundEnabled ? '1' : '0'}
+      data-last-sfx={lastSfx}
+      className="relative h-full w-full overflow-hidden bg-[#E8EDF3]"
+    >
       {/* Isolated Full-Viewport 3D WebGL Canvas */}
       <main className="h-full w-full">
         <BikeViewport3D
@@ -421,14 +503,21 @@ export default function App() {
           cameraCommand={cameraCommand}
           quizState={quizVisualState}
           onSelectPart={handleSelectPartFrom3D}
+          onFreehubTick={handleFreehubTick}
         />
       </main>
 
       {/* Minimalist Floating Frosted-Glass Top Bar */}
       <TopBar
         lastMaintenanceAt={persisted.lastMaintenanceAt}
-        onOpenTorqueRef={() => setTorqueModalOpen(true)}
+        soundEnabled={persisted.soundEnabled}
+        onToggleSound={handleToggleSound}
+        onOpenTorqueRef={() => {
+          mechanicalAudio.playToggleSwitch(true);
+          setTorqueModalOpen(true);
+        }}
         onOpenCatalog={() => {
+          mechanicalAudio.playToggleSwitch(true);
           setActiveTab('explore');
           setCatalogOpen(true);
         }}
@@ -455,6 +544,7 @@ export default function App() {
           onSelectPart={handleSelectPartFromCatalog}
           onFocusPart3D={handleFocusPart3D}
           onExplodePart3D={handleExplodePart3D}
+          onSimulateBoltTorque={handleSimulateBoltTorque}
           onClose={() => {
             setSelectedPartId(null);
             setCatalogOpen(false);
@@ -511,48 +601,94 @@ export default function App() {
         rearPsi={bikeSetup.rearPsi}
         odometerKm={persisted.odometerKm}
         dueCount={dueCount}
-        onSelectTab={handleChangeTab}
-        onOpenBikeStatus={() => setStatusModalOpen(true)}
+        soundEnabled={persisted.soundEnabled}
+        onToggleSound={handleToggleSound}
+        onSelectTab={(tab) => {
+          mechanicalAudio.playToggleSwitch(true);
+          handleChangeTab(tab);
+        }}
+        onOpenBikeStatus={() => {
+          mechanicalAudio.playToggleSwitch(true);
+          setStatusModalOpen(true);
+        }}
         onOpenCatalog={() => {
+          mechanicalAudio.playToggleSwitch(true);
           setActiveTab('explore');
           setCatalogOpen(true);
         }}
-        onOpenTorque={() => setTorqueModalOpen(true)}
+        onOpenTorque={() => {
+          mechanicalAudio.playToggleSwitch(true);
+          setTorqueModalOpen(true);
+        }}
         onClose={() => setDashboardOpen(false)}
       />
 
       {/* Unified Floating Frosted-Glass Bottom Navigation + Collapsible 3D Tray */}
       <BottomControlDock
         activeTab={activeTab}
-        onChangeTab={handleChangeTab}
+        onChangeTab={(tab) => {
+          mechanicalAudio.playToggleSwitch(true);
+          handleChangeTab(tab);
+        }}
         dashboardOpen={dashboardOpen}
-        onToggleDashboard={() => setDashboardOpen((v) => !v)}
+        onToggleDashboard={() => {
+          mechanicalAudio.playToggleSwitch(!dashboardOpen);
+          setDashboardOpen((v) => !v);
+        }}
         onOpenBikeStatus={() => {
+          mechanicalAudio.playToggleSwitch(true);
           setDashboardOpen(false);
           setStatusModalOpen(true);
         }}
         hasDueMaintenance={hasDueMaintenance}
         explodeAmount={explodeAmount}
-        onChangeExplode={setExplodeAmount}
+        onChangeExplode={handleChangeExplode}
         activeSystem={activeSystem}
-        onChangeSystem={setActiveSystem}
+        onChangeSystem={(sys) => {
+          mechanicalAudio.playToggleSwitch(sys !== 'all');
+          setActiveSystem(sys);
+        }}
         colorwayId={colorwayId}
-        onChangeColorway={setColorwayId}
+        onChangeColorway={(id) => {
+          mechanicalAudio.playPartClick();
+          setColorwayId(id);
+        }}
         showLeaderLines={showLeaderLines}
-        onToggleLeaderLines={() => setShowLeaderLines((v) => !v)}
+        onToggleLeaderLines={() => {
+          mechanicalAudio.playToggleSwitch(!showLeaderLines);
+          setShowLeaderLines((v) => !v);
+        }}
         xrayMode={xrayMode}
-        onToggleXray={() => setXrayMode((v) => !v)}
+        onToggleXray={() => {
+          mechanicalAudio.playToggleSwitch(!xrayMode);
+          setXrayMode((v) => !v);
+        }}
         isSpinning={isSpinning}
-        onToggleSpin={() => setIsSpinning((v) => !v)}
+        onToggleSpin={() => {
+          mechanicalAudio.playToggleSwitch(!isSpinning);
+          setIsSpinning((v) => !v);
+        }}
         showPartLabels={showPartLabels}
-        onTogglePartLabels={() => setShowPartLabels((v) => !v)}
+        onTogglePartLabels={() => {
+          mechanicalAudio.playToggleSwitch(!showPartLabels);
+          setShowPartLabels((v) => !v);
+        }}
         onSelectCameraPreset={handleSelectCameraPreset}
         isCollapsed={dockCollapsed}
-        onToggleCollapse={() => setDockCollapsed((v) => !v)}
+        onToggleCollapse={() => {
+          mechanicalAudio.playToggleSwitch(dockCollapsed);
+          setDockCollapsed((v) => !v);
+        }}
       />
 
       {/* Torque & Home Tools Quick Reference Dialog */}
-      <ToolsTorqueModal open={torqueModalOpen} onClose={() => setTorqueModalOpen(false)} />
+      <ToolsTorqueModal
+        open={torqueModalOpen}
+        soundEnabled={persisted.soundEnabled}
+        onToggleSound={handleToggleSound}
+        onSimulateBoltTorque={handleSimulateBoltTorque}
+        onClose={() => setTorqueModalOpen(false)}
+      />
 
       {/* Tire PSI / Fork Preload Calculator, Odometer & Maintenance Logbook Dialog */}
       <BikeStatusModal

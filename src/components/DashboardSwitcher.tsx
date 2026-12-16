@@ -7,6 +7,8 @@ import {
   ClipboardCheck,
   Gauge,
   Layers,
+  Volume2,
+  VolumeX,
   Wrench,
   X,
 } from 'lucide-react';
@@ -28,6 +30,8 @@ interface DashboardSwitcherProps {
   rearPsi: number;
   odometerKm: number;
   dueCount: number;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
   onSelectTab: (tab: WorkspaceTab) => void;
   onOpenBikeStatus: () => void;
   onOpenCatalog: () => void;
@@ -93,6 +97,8 @@ export const DashboardSwitcher: React.FC<DashboardSwitcherProps> = ({
   rearPsi,
   odometerKm,
   dueCount,
+  soundEnabled,
+  onToggleSound,
   onSelectTab,
   onOpenBikeStatus,
   onOpenCatalog,
@@ -328,7 +334,7 @@ export const DashboardSwitcher: React.FC<DashboardSwitcherProps> = ({
             </div>
 
             {/* Compact Bottom Utility Strip inside Switcher */}
-            <div className="mt-3 grid grid-cols-2 gap-2.5 pt-3 border-t border-slate-900/8">
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 pt-3 border-t border-slate-900/8">
               <button
                 type="button"
                 onClick={() => {
@@ -337,11 +343,11 @@ export const DashboardSwitcher: React.FC<DashboardSwitcherProps> = ({
                 }}
                 className="flex min-h-[42px] items-center justify-between rounded-xl bg-white/55 px-3.5 text-xs font-medium text-slate-800 hover:bg-white/90 transition-colors cursor-pointer"
               >
-                <span className="flex items-center gap-2">
-                  <BookOpen className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
-                  <span>14 部件速查目录</span>
+                <span className="flex items-center gap-2 whitespace-nowrap">
+                  <BookOpen className="h-3.5 w-3.5 text-blue-700 shrink-0" aria-hidden="true" />
+                  <span>14 部件目录</span>
                 </span>
-                <span className="font-mono-num text-[11px] text-slate-500">14 项</span>
+                <span className="font-mono-num text-[11px] text-slate-500 whitespace-nowrap">14 项</span>
               </button>
               <button
                 type="button"
@@ -351,11 +357,34 @@ export const DashboardSwitcher: React.FC<DashboardSwitcherProps> = ({
                 }}
                 className="flex min-h-[42px] items-center justify-between rounded-xl bg-white/55 px-3.5 text-xs font-medium text-slate-800 hover:bg-white/90 transition-colors cursor-pointer"
               >
-                <span className="flex items-center gap-2">
-                  <Wrench className="h-3.5 w-3.5 text-slate-700" aria-hidden="true" />
-                  <span>扭矩参数与居家工具</span>
+                <span className="flex items-center gap-2 whitespace-nowrap">
+                  <Wrench className="h-3.5 w-3.5 text-slate-700 shrink-0" aria-hidden="true" />
+                  <span>扭矩与工具</span>
                 </span>
-                <span className="font-mono-num text-[11px] text-slate-500">N·m</span>
+                <span className="font-mono-num text-[11px] text-slate-500 whitespace-nowrap">N·m</span>
+              </button>
+              <button
+                type="button"
+                onClick={onToggleSound}
+                aria-pressed={soundEnabled}
+                aria-label="切换机械音效设置"
+                className={`flex min-h-[42px] items-center justify-between rounded-xl px-3.5 text-xs font-medium transition-colors cursor-pointer ${
+                  soundEnabled
+                    ? 'bg-blue-600/12 text-blue-900 hover:bg-blue-600/18'
+                    : 'bg-white/55 text-slate-600 hover:bg-white/90'
+                }`}
+              >
+                <span className="flex items-center gap-2 whitespace-nowrap">
+                  {soundEnabled ? (
+                    <Volume2 className="h-3.5 w-3.5 text-blue-700 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>机械音效</span>
+                </span>
+                <span className="font-mono-num text-[11px] font-semibold whitespace-nowrap">
+                  {soundEnabled ? '已开启' : '已静音'}
+                </span>
               </button>
             </div>
           </motion.div>
